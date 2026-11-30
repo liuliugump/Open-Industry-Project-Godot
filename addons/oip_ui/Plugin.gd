@@ -16,7 +16,12 @@ var _live_snap_shortcut: Shortcut
 
 func _enter_tree() -> void:
 	_editor_node = get_tree().root.get_child(0)
-	_editor_node.editor_layout_loaded.connect(_editor_layout_loaded)
+	# Godot 4.7 stable 的 EditorNode 无 editor_layout_loaded 信号；
+	# 有则等待布局就绪，无则延迟一帧直接执行初始化。
+	if _editor_node != null and _editor_node.has_signal("editor_layout_loaded"):
+		_editor_node.connect("editor_layout_loaded", _editor_layout_loaded)
+	else:
+		_editor_layout_loaded.call_deferred()
 
 	var editor_settings := EditorInterface.get_editor_settings()
 	var use_shortcut := Shortcut.new()
@@ -64,7 +69,10 @@ func _editor_layout_loaded() -> void:
 
 	if get_tree().edited_scene_root == null:
 		_create_new_simulation()
-		EditorInterface.mark_scene_as_saved()
+		# Godot 4.7 stable 移除 EditorInterface.mark_scene_as_saved()；
+		# 动态调用：存在则用，否则跳过（仅影响编辑器“已保存”标记，不影响功能）。
+		if EditorInterface.has_method("mark_scene_as_saved"):
+			EditorInterface.call("mark_scene_as_saved")
 
 
 func _process(_delta: float) -> void:
@@ -129,4 +137,9 @@ func _create_new_simulation() -> void:
 
 
 func _remove_new_simulation() -> void:
-	EditorInterface.remove_root_node()
+	# Godot 4.7 stable 移除 EditorInterface.remove_root_node()；
+	# 等价实现：取当前编辑场景根并从其父节点移除后释放。
+	var root := EditorInterface.get_edited_scene_root()
+	if root != null and root.get_parent() != null:
+		root.get_parent().remove_child(root)
+		root.queue_free()

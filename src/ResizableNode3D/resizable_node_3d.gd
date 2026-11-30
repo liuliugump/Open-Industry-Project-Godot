@@ -76,18 +76,25 @@ func _get_scale_warning_text() -> String:
 func _enter_tree() -> void:
 	if not Engine.is_editor_hint():
 		return
-	if not EditorInterface.transform_requested.is_connected(_transform_requested):
-		EditorInterface.transform_requested.connect(_transform_requested)
-	if not EditorInterface.transform_commited.is_connected(_transform_commited):
-		EditorInterface.transform_commited.connect(_transform_commited)
+	# Godot 4.7 stable 的 EditorInterface 尚无 transform_requested/transform_commited 信号
+	# （上游按开发版 API 编写）。用动态 connect 规避静态解析错误：
+	# 有信号则接入拖拽实时联动；无信号则降级（拖拽手柄不实时改 size，仍可在检查器改）。
+	var cb_req := Callable(self, "_transform_requested")
+	if EditorInterface.has_signal("transform_requested") and not EditorInterface.is_connected("transform_requested", cb_req):
+		EditorInterface.connect("transform_requested", cb_req)
+	var cb_com := Callable(self, "_transform_commited")
+	if EditorInterface.has_signal("transform_commited") and not EditorInterface.is_connected("transform_commited", cb_com):
+		EditorInterface.connect("transform_commited", cb_com)
 
 func _exit_tree() -> void:
 	if not Engine.is_editor_hint():
 		return
-	if EditorInterface.transform_requested.is_connected(_transform_requested):
-		EditorInterface.transform_requested.disconnect(_transform_requested)
-	if EditorInterface.transform_commited.is_connected(_transform_commited):
-		EditorInterface.transform_commited.disconnect(_transform_commited)
+	var cb_req := Callable(self, "_transform_requested")
+	if EditorInterface.has_signal("transform_requested") and EditorInterface.is_connected("transform_requested", cb_req):
+		EditorInterface.disconnect("transform_requested", cb_req)
+	var cb_com := Callable(self, "_transform_commited")
+	if EditorInterface.has_signal("transform_commited") and EditorInterface.is_connected("transform_commited", cb_com):
+		EditorInterface.disconnect("transform_commited", cb_com)
 
 func _transform_requested(data: Dictionary) -> void:
 	if not EditorInterface.get_selection().get_selected_nodes().has(self):

@@ -70,8 +70,9 @@ func selected() -> void:
 			transform = _rigid_body.transform
 
 func use() -> void:
-	if EditorInterface.is_transforming():
-		EditorInterface.keep_transform_freeze()
+	# 4.7 stable 无 is_transforming()/keep_transform_freeze()：动态调用，缺失则跳过
+	if EditorInterface.has_method("is_transforming") and EditorInterface.call("is_transforming"):
+		EditorInterface.call("keep_transform_freeze")
 		_rigid_body.freeze = true
 		return
 	_rigid_body.freeze = not _rigid_body.freeze

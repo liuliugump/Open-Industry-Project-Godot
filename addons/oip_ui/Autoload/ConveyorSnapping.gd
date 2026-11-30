@@ -78,13 +78,25 @@ static func _selection_has_structures() -> bool:
 	return false
 
 
+## 4.7 stable 无 get_active_node_3d()，以选择集首个 Node3D 近似“活动节点”。
+static func _get_active_node_3d_fallback() -> Node3D:
+	var sel := EditorInterface.get_selection()
+	if sel == null:
+		return null
+	for n in sel.get_selected_nodes():
+		if n is Node3D:
+			return n as Node3D
+	return null
+
 static func snap_selected_conveyors() -> void:
 	# Clear any leak from a live-preview call.
 	selected_xform_override = null
 
 	var selection := EditorInterface.get_selection()
 	var selected_conveyors: Array[Node3D] = []
-	var target_conveyor := EditorInterface.get_active_node_3d()
+	# Godot 4.7 stable 无 EditorInterface.get_active_node_3d()（上游按开发版 API 编写）。
+	# 以当前选择中的首个 Node3D 作为目标节点，语义最接近“活动节点”。
+	var target_conveyor: Node3D = _get_active_node_3d_fallback()
 	
 	if not target_conveyor:
 		EditorInterface.get_editor_toaster().push_toast("No active node found - please click on a target conveyor first", EditorToaster.SEVERITY_WARNING)
