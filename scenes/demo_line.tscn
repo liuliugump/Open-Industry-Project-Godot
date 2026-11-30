@@ -1,0 +1,76 @@
+[gd_scene load_steps=9 format=4]
+
+[ext_resource type="Script" path="res://src/demo/demo_line.gd" id="1_demo"]
+[ext_resource type="PackedScene" path="res://parts/BeltConveyor.tscn" id="2_belt"]
+[ext_resource type="PackedScene" path="res://parts/BoxSpawner.tscn" id="3_spawn"]
+[ext_resource type="PackedScene" path="res://parts/DiffuseSensor.tscn" id="4_sens"]
+
+[sub_resource type="Environment" id="Env_main"]
+background_mode = 1
+background_color = Color(0.07, 0.08, 0.1, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.55, 0.6, 0.7, 1)
+ambient_light_energy = 0.7
+tonemap_mode = 2
+
+[sub_resource type="BoxShape3D" id="Floor_shape"]
+size = Vector3(40, 0.2, 40)
+
+[sub_resource type="PlaneMesh" id="Floor_mesh"]
+size = Vector2(40, 40)
+
+[sub_resource type="StandardMaterial3D" id="Floor_mat"]
+albedo_color = Color(0.16, 0.17, 0.19, 1)
+roughness = 0.85
+
+[node name="DemoLine" type="Node3D"]
+script = ExtResource("1_demo")
+metadata/oip_st_program = "(* DemoLine\uff1a\u8f93\u9001\u7ebf\u95ed\u73af\u793a\u4f8b\n   \u843d\u7bb1 \u2192 \u76ae\u5e26\u8f93\u9001 \u2192 \u5149\u7535\u906e\u6321 \u2192 PLC \u8ba1\u6570/\u5835\u585e\u4fdd\u62a4 \u2192 \u56de\u5199\u5e26\u901f *)\nVAR_INPUT\n  Sensor1 : BOOL;\nEND_VAR\nVAR_OUTPUT\n  BeltSpeed : REAL;\n  Running : BOOL;\n  Count : INT;\nEND_VAR\nVAR\n  Block : TON;\n  Edge : BOOL;\nEND_VAR\n\n(* \u4e0a\u5347\u6cbf\u8ba1\u6570\uff1a\u6bcf\u4e2a\u901a\u8fc7\u4f20\u611f\u5668\u7684\u7bb1\u5b50\u7d2f\u52a0\u4e00\u6b21 *)\nIF Sensor1 AND NOT Edge THEN\n  Count := Count + 1;\nEND_IF;\nEdge := Sensor1;\n\n(* \u906e\u6321\u8d85\u8fc7 4s \u89c6\u4e3a\u5835\u585e\uff0c\u505c\u5e26\uff1b\u5426\u5219\u6309 0.6 m/s \u8f93\u9001 *)\nBlock(IN := Sensor1, PT := T#4s);\nRunning := NOT Block.Q;\nIF Block.Q THEN\n  BeltSpeed := 0.0;\nELSE\n  BeltSpeed := 0.6;\nEND_IF;\n"
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_main")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-50, 32, 0)
+light_energy = 1.5
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(6.2, 3.2, 7.4)
+fov = 50.0
+current = true
+
+[node name="Floor" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
+position = Vector3(3, -2.1, 0)
+shape = SubResource("Floor_shape")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Floor"]
+position = Vector3(3, -2.0, 0)
+mesh = SubResource("Floor_mesh")
+material_override = SubResource("Floor_mat")
+
+[node name="BeltConveyor" parent="." instance=ExtResource("2_belt")]
+length = 6.0
+speed = 2.0
+enable_comms = true
+speed_tag_group_name = "ST"
+speed_tag_name = "BeltSpeed"
+running_tag_group_name = "ST"
+running_tag_name = "Running"
+
+[node name="BoxSpawner" parent="." instance=ExtResource("3_spawn")]
+position = Vector3(0.5, 0.6, 0)
+size = Vector3(0.5, 0.4, 0.4)
+boxes_per_minute = 30
+
+[node name="DiffuseSensor" parent="." instance=ExtResource("4_sens")]
+position = Vector3(3, 1, 0)
+rotation_degrees = Vector3(90, 0, 0)
+max_range = 1.2
+enable_comms = true
+tag_group_name = "ST"
+tag_name = "Sensor1"
