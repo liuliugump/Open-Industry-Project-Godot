@@ -1,0 +1,119 @@
+[gd_scene load_steps=16 format=4]
+
+[ext_resource type="Script" path="res://src/demo/demo_line2.gd" id="1_root"]
+[ext_resource type="PackedScene" path="res://parts/BeltConveyor.tscn" id="2_main"]
+[ext_resource type="PackedScene" path="res://parts/BeltConveyor.tscn" id="3_branch"]
+[ext_resource type="PackedScene" path="res://parts/Diverter.tscn" id="4_div"]
+[ext_resource type="PackedScene" path="res://parts/DiffuseSensor.tscn" id="5_sens"]
+[ext_resource type="PackedScene" path="res://parts/Despawner.tscn" id="6_despawn"]
+[ext_resource type="Script" path="res://src/Conveyor/belt_segment.gd" id="7_seg"]
+
+[sub_resource type="Environment" id="Env_main"]
+background_mode = 1
+background_color = Color(0.07, 0.08, 0.1, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.55, 0.6, 0.7, 1)
+ambient_light_energy = 0.7
+tonemap_mode = 2
+
+[sub_resource type="Resource" id="Seg_main"]
+resource_local_to_scene = true
+script = ExtResource("7_seg")
+length = 9.5
+
+[sub_resource type="Resource" id="Seg_branch"]
+resource_local_to_scene = true
+script = ExtResource("7_seg")
+length = 4.5
+
+[sub_resource type="BoxShape3D" id="Floor_shape"]
+size = Vector3(40, 0.2, 40)
+
+[sub_resource type="PlaneMesh" id="Floor_mesh"]
+size = Vector2(40, 40)
+
+[sub_resource type="StandardMaterial3D" id="Floor_mat"]
+albedo_color = Color(0.16, 0.17, 0.19, 1)
+roughness = 0.85
+
+[node name="DemoLine2" type="Node3D"]
+script = ExtResource("1_root")
+metadata/oip_st_program = "(* M2-B \u5206\u6d41\u8def\u7531\uff1a\u6bcf 2 \u7bb1\u5206\u6d41 1 \u7bb1\n   \u51b3\u7b56\u8f93\u51fa DivertIdx = \u4e0b\u4e00\u4e2a\u9700\u8981\u5206\u6d41\u7684\u7bb1\u5e8f\u53f7\uff08\u9501\u5b9a\u578b\uff0c\u4e0d\u4f1a\u56e0\u540e\u7eed\u4e8b\u4ef6\u88ab\u6e05\u6389\uff09*)\nVAR_INPUT\n  SensorIn : BOOL;\n  SensorOut : BOOL;\n  SensorMain : BOOL;\nEND_VAR\nVAR_OUTPUT\n  Divert : BOOL;\n  DivertIdx : INT;\n  BeltSpeed : REAL;\n  Running : BOOL;\n  Seq : INT;\n  CountBranch : INT;\n  CountMain : INT;\n  CountTotal : INT;\nEND_VAR\nVAR\n  EdgeIn : BOOL;\n  EdgeOut : BOOL;\n  EdgeMain : BOOL;\nEND_VAR\n\n(* \u5165\u53e3\uff1a\u8ba1\u6570\uff0c\u6bcf\u6ee1 2 \u7bb1\u628a\u300c\u8fd9\u4e00\u7bb1\u300d\u7684\u5e8f\u53f7\u5199\u8fdb DivertIdx *)\nIF SensorIn AND NOT EdgeIn THEN\n  CountTotal := CountTotal + 1;\n  Seq := Seq + 1;\n  IF Seq >= 2 THEN\n    Seq := 0;\n    DivertIdx := CountTotal;\n    Divert := TRUE;\n  END_IF;\nEND_IF;\nEdgeIn := SensorIn;\n\n(* \u652f\u7ebf\u51fa\u53e3\uff1a\u786e\u8ba4\u771f\u6709\u7bb1\u5b50\u4e0a\u652f\u7ebf\uff0c\u518d\u590d\u4f4d\u6321\u677f\u3002DivertIdx \u4e0d\u6e05\u96f6\uff0c\n   \u5426\u5219\u540e\u7eed\u7bb1\u4f53\u5230\u8fbe\u5224\u5b9a\u70b9\u65f6\u8bfb\u4e0d\u5230\u81ea\u5df1\u7684\u76ee\u6807\u5e8f\u53f7\u3002*)\nIF SensorOut AND NOT EdgeOut THEN\n  CountBranch := CountBranch + 1;\n  Divert := FALSE;\nEND_IF;\nEdgeOut := SensorOut;\n\nIF SensorMain AND NOT EdgeMain THEN\n  CountMain := CountMain + 1;\nEND_IF;\nEdgeMain := SensorMain;\n\nBeltSpeed := 0.8;\nRunning := TRUE;\n"
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Env_main")
+
+[node name="SunLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-50, 32, 0)
+light_energy = 1.5
+shadow_enabled = true
+
+[node name="Camera3D" type="Camera3D" parent="."]
+position = Vector3(6.4, 3.6, 7.2)
+fov = 50.0
+current = true
+
+[node name="Floor" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
+position = Vector3(0, -2.1, 1)
+shape = SubResource("Floor_shape")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Floor"]
+position = Vector3(0, -2.0, 1)
+mesh = SubResource("Floor_mesh")
+material_override = SubResource("Floor_mat")
+
+[node name="MainConveyor" parent="." instance=ExtResource("2_main")]
+position = Vector3(-4.0, 0, 0)
+segments = Array[ExtResource("7_seg")]([SubResource("Seg_main")])
+speed = 2.0
+enable_comms = true
+speed_tag_group_name = "ST"
+speed_tag_name = "BeltSpeed"
+running_tag_group_name = "ST"
+running_tag_name = "Running"
+
+[node name="BranchConveyor" parent="." instance=ExtResource("3_branch")]
+position = Vector3(1.0, 0, 0)
+rotation_degrees = Vector3(0, -90, 0)
+segments = Array[ExtResource("7_seg")]([SubResource("Seg_branch")])
+speed = 0.8
+
+[node name="Diverter" parent="." instance=ExtResource("4_div")]
+position = Vector3(1.0, 0, 0)
+enable_comms = true
+tag_group_name = "ST"
+tag_name = "Divert"
+
+[node name="SensorIn" parent="." instance=ExtResource("5_sens")]
+position = Vector3(0.2, 0.85, 0)
+rotation_degrees = Vector3(90, 0, 0)
+max_range = 0.62
+enable_comms = true
+tag_group_name = "ST"
+tag_name = "SensorIn"
+
+[node name="SensorOut" parent="." instance=ExtResource("5_sens")]
+position = Vector3(1.0, 0.85, 1.6)
+rotation_degrees = Vector3(90, 0, 0)
+max_range = 0.62
+enable_comms = true
+tag_group_name = "ST"
+tag_name = "SensorOut"
+
+[node name="SensorMain" parent="." instance=ExtResource("5_sens")]
+position = Vector3(3.0, 0.85, 0)
+rotation_degrees = Vector3(90, 0, 0)
+max_range = 0.62
+enable_comms = true
+tag_group_name = "ST"
+tag_name = "SensorMain"
+
+[node name="DespawnerMain" parent="." instance=ExtResource("6_despawn")]
+position = Vector3(4.8, 0, 0)
+
+[node name="DespawnerBranch" parent="." instance=ExtResource("6_despawn")]
+position = Vector3(1.0, 0, 3.8)
